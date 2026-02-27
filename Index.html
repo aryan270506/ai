@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI + Copy Detection</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      color: #a78bfa;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .subtitle {
+      color: #888;
+      margin-bottom: 32px;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4e;
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 800px;
+      margin-bottom: 24px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 200px;
+      background: #0f0f1a;
+      border: 1px solid #3d3d6e;
+      border-radius: 10px;
+      color: #e0e0e0;
+      font-size: 0.95rem;
+      padding: 14px;
+      resize: vertical;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    textarea:focus {
+      border-color: #a78bfa;
+    }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #7c3aed, #a78bfa);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    button:hover { opacity: 0.88; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .spinner {
+      display: none;
+      text-align: center;
+      color: #a78bfa;
+      margin-top: 12px;
+      font-size: 0.9rem;
+    }
+
+    .results { display: none; }
+
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #a78bfa;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .metric {
+      margin-bottom: 14px;
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+    }
+
+    .metric-label { color: #bbb; }
+    .metric-value { font-weight: 700; color: #e0e0e0; }
+
+    .bar-bg {
+      background: #0f0f1a;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.6s ease;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .final-score-box {
+      text-align: center;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    .final-score-box .big-number {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .final-score-box .label {
+      font-size: 0.85rem;
+      color: #aaa;
+      margin-top: 6px;
+    }
+
+    .risk-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-top: 10px;
+      text-transform: uppercase;
+    }
+
+    .copy-flag {
+      text-align: center;
+      padding: 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .meta-item {
+      background: #0f0f1a;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      color: #aaa;
+      text-align: center;
+    }
+
+    .meta-item span {
+      display: block;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #e0e0e0;
+    }
+
+    .error-box {
+      background: #2a1a1a;
+      border: 1px solid #7f1d1d;
+      color: #f87171;
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 16px;
+      font-size: 0.9rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🔍 AI + Copy Detection</h1>
+  <p class="subtitle">Paste any text below to check if it's AI-generated and detect plagiarism.</p>
+
+  <div class="card">
+    <textarea id="inputText" placeholder="Paste your text here (minimum 5 words)..."></textarea>
+    <button id="analyzeBtn" onclick="analyze()">Analyze Text</button>
+    <div class="spinner" id="spinner">⏳ Analyzing... this may take a few seconds.</div>
+    <div class="error-box" id="errorBox"></div>
+  </div>
+
+  <div class="card results" id="results">
+
+    <!-- Final Scores Row -->
+    <div class="grid" style="margin-bottom: 20px;">
+      <div class="final-score-box" id="aiScoreBox">
+        <div class="big-number" id="aiScoreNum">—</div>
+        <div class="label">AI Probability</div>
+        <div class="risk-badge" id="riskBadge">—</div>
+      </div>
+      <div class="final-score-box" id="copyScoreBox">
+        <div class="big-number" id="copyScoreNum">—</div>
+        <div class="label">Copy / Plagiarism</div>
+        <div class="copy-flag" id="copyFlag" style="margin-top:10px; padding: 4px 14px; border-radius:999px; font-size:0.8rem;"></div>
+      </div>
+    </div>
+
+    <!-- AI Detection Breakdown -->
+    <div class="section-title">AI Detection Breakdown</div>
+    <div id="aiMetrics"></div>
+
+    <!-- Copy Detection Breakdown -->
+    <div class="section-title" style="margin-top: 24px;">Copy Detection Breakdown</div>
+    <div id="copyMetrics"></div>
+
+    <!-- Meta -->
+    <div class="section-title" style="margin-top: 24px;">Document Info</div>
+    <div class="meta-row" id="metaRow"></div>
+
+  </div>
+
+  <script>
+    function getColor(score) {
+      if (score < 40) return "#22c55e";
+      if (score < 70) return "#f59e0b";
+      return "#ef4444";
+    }
+
+    function renderBar(label, value) {
+      const color = getColor(value);
+      return `
+        <div class="metric">
+          <div class="metric-header">
+            <span class="metric-label">${label}</span>
+            <span class="metric-value" style="color:${color}">${value.toFixed(1)}%</span>
+          </div>
+          <div class="bar-bg">
+            <div class="bar-fill" style="width:${value}%; background:${color};"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function analyze() {
+      const text = document.getElementById("inputText").value.trim();
+      const btn = document.getElementById("analyzeBtn");
+      const spinner = document.getElementById("spinner");
+      const errorBox = document.getElementById("errorBox");
+      const results = document.getElementById("results");
+
+      errorBox.style.display = "none";
+      results.style.display = "none";
+
+      if (!text) {
+        errorBox.textContent = "Please enter some text before analyzing.";
+        errorBox.style.display = "block";
+        return;
+      }
+
+      btn.disabled = true;
+      spinner.style.display = "block";
+
+      try {
+        const response = await fetch("/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: text
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || "Unknown error");
+        }
+
+        const ai = data.ai_detection;
+        const copy = data.copy_detection;
+        const meta = data.meta;
+
+        // AI Score Box
+        const aiScore = ai.final_ai_probability_percent;
+        const aiColor = getColor(aiScore);
+        document.getElementById("aiScoreNum").textContent = aiScore.toFixed(1) + "%";
+        document.getElementById("aiScoreNum").style.color = aiColor;
+        document.getElementById("aiScoreBox").style.background = aiScore >= 70 ? "#1f0a0a" : aiScore >= 40 ? "#1f1a0a" : "#0a1f0f";
+
+        const risk = ai.risk_level;
+        const riskBadge = document.getElementById("riskBadge");
+        riskBadge.textContent = risk + " Risk";
+        riskBadge.style.background = aiColor + "33";
+        riskBadge.style.color = aiColor;
+
+        // Copy Score Box
+        const copyScore = copy.final_copy_percent;
+        const copyColor = getColor(copyScore);
+        document.getElementById("copyScoreNum").textContent = copyScore.toFixed(1) + "%";
+        document.getElementById("copyScoreNum").style.color = copyColor;
+        document.getElementById("copyScoreBox").style.background = copyScore >= 70 ? "#1f0a0a" : copyScore >= 40 ? "#1f1a0a" : "#0a1f0f";
+
+        const flagEl = document.getElementById("copyFlag");
+        flagEl.textContent = copy.copy_flag ? "⚠️ Plagiarism Detected" : "✅ No Plagiarism";
+        flagEl.style.background = copy.copy_flag ? "#7f1d1d55" : "#14532d55";
+        flagEl.style.color = copy.copy_flag ? "#f87171" : "#4ade80";
+
+        // AI Metrics — updated to match backend (RoBERTa Base only)
+        document.getElementById("aiMetrics").innerHTML = [
+          renderBar("RoBERTa Base", ai.roberta_base_percent),
+          renderBar("Perplexity Score", ai.perplexity_percent),
+          renderBar("Stylometry", ai.stylometry_percent),
+        ].join("");
+
+        // Copy Metrics
+        document.getElementById("copyMetrics").innerHTML = [
+          renderBar("TF-IDF Similarity", copy.tfidf_percent),
+          renderBar("Embedding Similarity", copy.embedding_percent),
+          renderBar("N-Gram Overlap", copy.ngram_overlap_percent),
+        ].join("");
+
+        // Meta
+        document.getElementById("metaRow").innerHTML = `
+          <div class="meta-item"><span>${meta.word_count}</span>Words</div>
+          <div class="meta-item"><span>${meta.char_count}</span>Characters</div>
+          <div class="meta-item"><span>${meta.processed_chunks}</span>Chunks Processed</div>
+        `;
+
+        results.style.display = "block";
+
+      } catch (err) {
+        errorBox.textContent = "Error: " + err.message;
+        errorBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        spinner.style.display = "none";
+      }
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,26 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+from transformers import pipeline
+
+app = FastAPI()
+
+# Load model once (important)
+detector = pipeline(
+    "text-classification",
+    model="openai-community/roberta-base-openai-detector"
+)
+
+class TextRequest(BaseModel):
+    text: str
+
+@app.post("/detect")
+def detect_ai(request: TextRequest):
+    result = detector(request.text)
+    
+    label = result[0]["label"]
+    score = round(result[0]["score"] * 100, 2)
+
+    return {
+        "prediction": label,
+        "confidence_percent": score
+    }
